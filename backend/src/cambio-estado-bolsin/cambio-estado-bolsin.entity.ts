@@ -16,14 +16,14 @@ export class CambioEstadoBolsin {
   @ManyToOne(() => Estado, { eager: true })
   estado: Estado;
 
-  @ManyToOne(() => Bolsin, (bolsin) => bolsin.cambioEstado)
+  @ManyToOne(() => Bolsin, (bolsin) => bolsin.cambiosEstado)
   bolsin: Bolsin;
 
   sosActual(): boolean {
     return this.fechaHoraFin === null || this.fechaHoraFin === undefined;
   }
 
-  sosEnviado(): boolean {
-    return this.sosActual() && this.estado?.esEnviado();
+  esEnviado(): boolean {
+    return this.estado?.sosEnviado();
   }
 }

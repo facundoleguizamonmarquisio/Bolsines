@@ -129,7 +129,7 @@ async function seed() {
   const bolsin1 = AppDataSource.getRepository(Bolsin).create({
     fecha: new Date('2025-06-01'),
     numeroBolsin: 1001,
-    numeroPrecinto: 'P-10011',
+    numeroPrecinto: 10011,
     peso: 2.5,
     origen: cm1,
     destino: cm2,
@@ -137,7 +137,7 @@ async function seed() {
   const bolsin2 = AppDataSource.getRepository(Bolsin).create({
     fecha: new Date('2025-06-02'),
     numeroBolsin: 1002,
-    numeroPrecinto: 'P-10022',
+    numeroPrecinto: 10022,
     peso: 3.1,
     origen: cm1,
     destino: cm3,
@@ -145,7 +145,7 @@ async function seed() {
   const bolsin3 = AppDataSource.getRepository(Bolsin).create({
     fecha: new Date('2025-06-03'),
     numeroBolsin: 1003,
-    numeroPrecinto: 'P-10033',
+    numeroPrecinto: 10033,
     peso: 1.8,
     origen: cm1,
     destino: cm2,

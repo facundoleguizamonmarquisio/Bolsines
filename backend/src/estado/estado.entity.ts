@@ -14,7 +14,7 @@ export class Estado {
   @Column()
   ambito: string;
 
-  esEnviado(): boolean {
+  sosEnviado(): boolean {
     return this.nombre === 'Enviado';
   }
 

@@ -149,21 +149,24 @@ export class UbicacionBolsinesComponent implements OnInit, OnDestroy {
     bolsines.forEach((bolsin) => {
       if (bolsin.latitud && bolsin.longitud) {
         const marcador = L.marker([bolsin.latitud, bolsin.longitud], { icon: icono })
-          .addTo(this.mapaBolsin!)
-          .bindPopup(`
-            <b>Bolsín Nro. ${bolsin.numeroBolsin}</b><br>
-            Precinto: ${bolsin.numeroPrecinto}<br>
-            Destino: ${bolsin.cmDestino.nombre}<br>
-            Última actualización: ${new Date(bolsin.fechaHoraActualizacion).toLocaleString('es-AR')}
-          `);
+        .addTo(this.mapaBolsin!)
+        .bindTooltip(
+    `
+        <b>Bolsín Nro. ${bolsin.numeroBolsin}</b><br>
+        Precinto: ${bolsin.numeroPrecinto}<br>
+        Destino: ${bolsin.cmDestino.nombre}<br>
+        Última actualización: ${new Date(bolsin.fechaHoraActualizacion).toLocaleString('es-AR')}
+    ` ,
+      { direction: 'top', offset: [0, -30] },
+    );
 
-        // MSG 29: tomarSelecBolsin() cuando el usuario clickea un marcador
-        marcador.on('click', () => {
-          console.log('marcador clickeado, bolsin:', bolsin);
-          this.tomarSelecBolsin(bolsin);
-        });
+  // Click: cierra el cuadro chiquito y abre el de confirmación
+  marcador.on('click', () => {
+    marcador.closeTooltip();
+    this.tomarSelecBolsin(bolsin);
+  });
 
-        this.marcadores.push(marcador);
+  this.marcadores.push(marcador);
       }
     });
   }
@@ -173,7 +176,7 @@ export class UbicacionBolsinesComponent implements OnInit, OnDestroy {
     const termino = this.inputBuscador.toLowerCase();
     this.bolsinesFiltrados = this.bolsines.filter(
       (b) =>
-        b.numeroPrecinto.toLowerCase().includes(termino) ||
+        String(b.numeroPrecinto).includes(termino) ||
         b.cmDestino.nombre.toLowerCase().includes(termino)
     );
     // Actualiza marcadores en el mapa

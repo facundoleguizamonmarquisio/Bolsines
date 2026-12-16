@@ -20,7 +20,7 @@ export class Bolsin {
   numeroBolsin: number;
 
   @Column()
-  numeroPrecinto: string;
+  numeroPrecinto: number;
 
   @Column({ type: 'float' })
   peso: number;
@@ -34,11 +34,11 @@ export class Bolsin {
   @OneToMany(() => CambioEstadoBolsin, (cambio) => cambio.bolsin, {
     eager: true,
   })
-  cambioEstado: CambioEstadoBolsin[];
+  cambiosEstado: CambioEstadoBolsin[];
 
-  esTuCMOrigen(codigoCM: string): boolean {
+  esTuCMOrigen(cmOrigen: ComisionMedica): boolean {
     // msg 12
-    return this.origen?.getCodigo() === codigoCM;
+    return this.origen?.getCodigo() === cmOrigen.getCodigo();
   }
 
   sosEnviado(): boolean {
@@ -47,8 +47,8 @@ export class Bolsin {
     // msg 14: bolsin a CambioEstadoBolsin sosEnviado()
     // msg 15: CambioEstadoBolsin sosActual()
     // msg 16: Estado esEnviado()
-    const actual = this.cambioEstado?.find((c) => c.sosActual());
-    return actual?.sosEnviado() ?? false;
+    const actual = this.cambiosEstado?.find((c) => c.sosActual());
+    return actual?.esEnviado() ?? false;
   }
 
   getNumeroBolsin(): number {
@@ -56,6 +56,10 @@ export class Bolsin {
     return this.numeroBolsin;
   }
 
+  getNumeroPrecinto(): number {
+  return this.numeroPrecinto;
+  
+  }
   obtenerCMDestino(): ComisionMedica {
     // msg 37
     return this.destino;

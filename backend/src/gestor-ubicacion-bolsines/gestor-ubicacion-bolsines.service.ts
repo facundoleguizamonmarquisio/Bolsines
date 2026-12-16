@@ -8,14 +8,25 @@ import { Bolsin } from '../bolsin/bolsin.entity';
 import { Empleado } from '../empleado/empleado.entity';
 import { UbicacionBolsin } from '../ubicacion-bolsin/ubicacion-bolsin.entity';
 import { ComisionMedica } from '../comision-medica/comision-medica.entity';
+import { IAgregado } from '../iterator/iagregado.interface';
+import { IIterador } from '../iterator/iiterador.interface';
+import { IteradorBolsines } from '../iterator/iterador-bolsines';
 
 @Injectable()
-export class GestorUbicacionBolsinesService {
+export class GestorUbicacionBolsinesService implements IAgregado {
   // Atributos del Gestor (estado en memoria durante el CU)
+  private bolsines: Bolsin[];
+  private origen: ComisionMedica;
+  private elementoActual: Bolsin | null;
   private usuario: Empleado;
   private nombreCMOrigen: string;
   private codigoCMOrigen: string;
-  private bolsinesEnviadosCMOrigen: Bolsin[];
+  private bolsinesEnviadosCMOrigen: {
+  bolsin: Bolsin;
+  numeroBolsin: number;
+  numeroPrecinto: number;
+  cmDestino: ComisionMedica;
+}[];
   private ubicacionesBolsinesEnviadosCMOrigen: UbicacionBolsin[];
   private mapaBolsinesEnviadosCMOrigen: any[];
   private bolsinSeleccionado: Bolsin | null;
@@ -53,18 +64,36 @@ export class GestorUbicacionBolsinesService {
 
     // MSG 11: self buscarBolsinEnviadoSegunOrigen()
     await this.buscarBolsinEnviadoSegunOrigen();
-    
-    // Flujo alternativo A1
-    if (this.bolsinesEnviadosCMOrigen.length === 0) {
-      // Flujo alternativo A1
-      return this.informarInexistenciaDeBolsinesEnviados();
+
+    // self crearIterador()
+    const iterador = this.crearIterador([this.origen]);
+
+    this.bolsinesEnviadosCMOrigen = [];
+    this.ubicacionesBolsinesEnviadosCMOrigen = [];
+
+    // primero()
+    iterador.primero();
+
+    // loop: buscar bolsines enviados [while haTerminado() = false]
+    while (!iterador.haTerminado()) {
+      // elementoActual() -> aplicarFiltros() (esTuCMOrigen, sosEnviado)
+      this.elementoActual = iterador.elementoActual() as Bolsin | null;
+
+      if (this.elementoActual) {
+        // self obtenerDatosBolsin()
+        this.obtenerDatosBolsin();
+        // self obtenerUbicacionBolsin() -> getBolsinLocation()
+        await this.obtenerUbicacionBolsin();
+      }
+
+      // siguiente()
+      iterador.siguiente();
     }
 
-    
-
-    // MSG 19: self obtenerUbicacionBolsin()
-    await this.obtenerUbicacionBolsin();
-
+    // Flujo alternativo A1
+    if (this.bolsinesEnviadosCMOrigen.length === 0) {
+      return this.informarInexistenciaDeBolsinesEnviados();
+    }
     // MSG 22: self generarMapa()
     // MSG 23-24: genera datos para que el frontend los use con Leaflet
     await this.generarMapa();
@@ -127,52 +156,48 @@ export class GestorUbicacionBolsinesService {
     const datosCM = this.usuario.mostrarCM();
     this.nombreCMOrigen = datosCM.nombre;
     this.codigoCMOrigen = datosCM.codigo;
+    this.origen = this.usuario.asignadoA; 
   }
 
-  // ── MSG 11: buscarBolsinEnviadoSegunOrigen() self ────
+  // MSG 11: buscarBolsinEnviadoSegunOrigen() self
   private async buscarBolsinEnviadoSegunOrigen(): Promise<void> {
-    // Trae todos los bolsines de la DB para iterar
-    const todosBolsines = await this.bolsinRepository.find();
-    this.bolsinesEnviadosCMOrigen = [];
-
-    // Loop: MSG 12 al 18
-    for (const bolsin of todosBolsines) {
-      // MSG 12: Gestor → Bolsin: esTuCMOrigen()
-      if (bolsin.esTuCMOrigen(this.codigoCMOrigen)) {
-        // MSG 13: Gestor → Bolsin: sosEnviado()
-        // MSG 14: Bolsin → CambioEstadoBolsin: sosEnviado()
-        // MSG 15: CambioEstadoBolsin: sosActual()
-        // MSG 16: CambioEstadoBolsin → Estado: esEnviado()
-        if (bolsin.sosEnviado()) {
-          // MSG 17: self obtenerDatosBolsin()
-          // MSG 18: Gestor → Bolsin: getNumeroBolsin()
-          this.obtenerDatosBolsin(bolsin);
-          this.bolsinesEnviadosCMOrigen.push(bolsin);
-        }
-      }
-    }
+    // Trae los bolsines de la DB: son los elementos del agregado
+    this.bolsines = await this.bolsinRepository.find();
   }
     // MSG 17: obtenerDatosBolsin() self
-  private obtenerDatosBolsin(bolsin: Bolsin): void {
-    // MSG 18: Gestor → Bolsin: getNumeroBolsin()
-    const numero = bolsin.getNumeroBolsin();
-    console.log(`Datos del bolsin obtenidos: ${numero}`);
+  private obtenerDatosBolsin(): void {
+    if (!this.elementoActual) return;
+    const bolsin = this.elementoActual;
+
+    // Gestor → Bolsin, en el orden de la secuencia
+    const numeroBolsin = bolsin.getNumeroBolsin();
+    const numeroPrecinto = bolsin.getNumeroPrecinto();
+    const cmDestino = bolsin.obtenerCMDestino();
+
+    // Se guardan en memoria para usarlos después (generarMapa)
+    this.bolsinesEnviadosCMOrigen.push({
+      bolsin,
+      numeroBolsin,
+      numeroPrecinto,
+      cmDestino,
+    });
   }
   // ── MSG 19: obtenerUbicacionBolsin() self ────────────
   private async obtenerUbicacionBolsin(): Promise<void> {
-    this.ubicacionesBolsinesEnviadosCMOrigen = [];
-
-    for (const bolsin of this.bolsinesEnviadosCMOrigen) {
-      // MSG 20: Gestor → interfaz GPSTracker: getBolsinLocation()
-      // MSG 21: GPSTracker mock → devuelve ubicacion desde DB
-      const ubicacion = await this.getBolsinLocation(
-        bolsin.getNumeroBolsin(),
-        this.codigoCMOrigen,
-      );
-      if (ubicacion) {
-        this.ubicacionesBolsinesEnviadosCMOrigen.push(ubicacion);
-      }
+    const bolsin = this.elementoActual as Bolsin;
+    // Gestor → GPSTracker: getBolsinLocation()
+    const ubicacion = await this.getBolsinLocation(
+      bolsin.getNumeroBolsin(),
+      this.codigoCMOrigen,
+    );
+    if (ubicacion) {
+      this.ubicacionesBolsinesEnviadosCMOrigen.push(ubicacion);
     }
+  }
+
+  // IAgregado: crearIterador() self
+  crearIterador(elementos: object[]): IIterador {
+    return new IteradorBolsines(elementos, this.bolsines);
   }
 
   // ── MSG 20-21: interfaz Tracker getBolsinLocation() ──
@@ -190,19 +215,17 @@ export class GestorUbicacionBolsinesService {
   // MSG 23-24: prepara datos para que Leaflet los consuma en el frontend
   private async generarMapa(): Promise<void> {
     this.mapaBolsinesEnviadosCMOrigen = this.bolsinesEnviadosCMOrigen.map(
-      (bolsin) => {
+      (datos) => {
         const ubicacion = this.ubicacionesBolsinesEnviadosCMOrigen.find(
-          (u) => u.numeroBolsin === bolsin.getNumeroBolsin(),
+          (u) => u.numeroBolsin === datos.numeroBolsin,
         );
         return {
-          id: bolsin.id,
-          // MSG 18: getNumeroBolsin()
-          numeroBolsin: bolsin.getNumeroBolsin(),
-          numeroPrecinto: bolsin.numeroPrecinto,
+          id: datos.bolsin.id,
+          numeroBolsin: datos.numeroBolsin,
+          numeroPrecinto: datos.numeroPrecinto,
           cmDestino: {
-            // MSG 37 anticipado para mostrar en mapa
-            nombre: bolsin.obtenerCMDestino().getNombre(),
-            codigo: bolsin.obtenerCMDestino().getCodigo(),
+            nombre: datos.cmDestino.getNombre(),
+            codigo: datos.cmDestino.getCodigo(),
           },
           latitud: ubicacion?.latitud,
           longitud: ubicacion?.longitud,
